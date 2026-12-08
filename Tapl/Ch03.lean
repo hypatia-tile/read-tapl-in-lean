@@ -1,9 +1,122 @@
+import Std.Data.HashSet
+open Std
 /-!
 # Chapter 3: Untyped Arithmetic Expressions
 
 *Types and Programming Languages*, Part I: Untyped Systems.
 -/
-
 namespace Tapl.Ch03
+
+inductive Term : Type where
+  | true
+  | false
+  | ite (t1 t2 t3 : Term)
+  | zero
+  | succ (t : Term)
+  | pred (t : Term)
+  | iszero (t : Term)
+  deriving Inhabited, DecidableEq, Hashable
+
+def Term.toString : Term → String
+  | Term.zero => "0"
+  | Term.true => "t"
+  | Term.false => "f"
+  | Term.ite t1 t2 t3 => s!"if {toString t1} then {toString t2} else {toString t3}"
+  | Term.succ t => s!"s({toString t})"
+  | Term.pred t => s!"p({toString t})"
+  | Term.iszero t => s!"z({toString t})"
+
+instance : ToString Term where
+  toString := Term.toString
+
+def Term.depth (t : Term) : Nat :=
+  match t with
+  | true => 1
+  | false => 1
+  | zero => 1
+  | succ t => 1 + depth t
+  | pred t => 1 + depth t
+  | iszero t => 1 + depth t
+  | ite t1 t2 t3 => 1 + max (max (depth t1) (depth t2)) (depth t3)
+
+def Term.size (t : Term) : Nat :=
+  match t with
+  | true => 1
+  | false => 1
+  | zero => 1
+  | succ t => 1 + size t
+  | pred t => 1 + size t
+  | iszero t => 1 + size t
+  | ite t1 t2 t3 => 1 + size t1 + size t2 + size t3
+
+def Term.consts (t : Term) := match t with
+  | true => HashSet.ofList [true]
+  | false => HashSet.ofList [false]
+  | zero => HashSet.ofList [zero]
+  | succ t | pred t | iszero t => t.consts
+  | ite t1 t2 t3 => t1.consts ∪ t2.consts ∪ t3.consts
+
+theorem Term.consts_size (t : Term) : (Term.consts t).size ≤ Term.size t := by
+  induction t
+  case true =>
+    simp only [consts, size]
+    apply HashSet.size_ofList_le
+  case false =>
+    simp only [consts, size]
+    apply HashSet.size_ofList_le
+  case zero =>
+    simp only [consts, size]
+    apply HashSet.size_ofList_le
+  case succ t ih =>
+    simp only [Term.consts, Term.size]
+    suffices t.consts.size ≤ t.size by
+      apply Nat.le_trans this
+      apply Nat.le_add_left
+    exact ih
+  case pred t ih =>
+    simp only [Term.consts, Term.size]
+    omega
+  case iszero t ih =>
+    simp only [Term.consts, Term.size]
+    omega
+  case ite t1 t2 t3 ih1 ih2 ih3 =>
+    simp only [Term.consts, Term.size]
+    have h12 := HashSet.size_union_le_size_add_size (m₁ := t1.consts) (m₂ := t2.consts)
+    have h123 := HashSet.size_union_le_size_add_size
+      (m₁ := t1.consts ∪ t2.consts) (m₂ := t3.consts)
+    omega
+
+def Term.countByDep (dep : Nat) :=
+  match dep with
+  | 0 => 0
+  | 1 => 3
+  | n + 1 =>
+    let n := Term.countByDep n
+    3 + 3 * n + n * n * n
+
+def Term.listAllByDep (dep : Nat) : List Term :=
+  match dep with
+  | 0 => []
+  | 1 => [true, false, zero]
+  | n + 1 =>
+    let prev : List Term := listAllByDep n
+    let newTerms : List Term := prev.map succ ++ prev.map pred ++ prev.map iszero
+    let iteTerms : List Term := Id.run do
+      let mut acc := []
+      for c in prev do
+        for t1 in prev do
+          for t2 in prev do
+            acc := ite c t1 t2 :: acc
+      return acc
+    [true, false, zero] ++ newTerms ++ iteTerms
+
+/-- info: [] -/
+#guard_msgs in
+#eval Term.listAllByDep 0
+/-- info: [t, f, 0] -/
+#guard_msgs in
+#eval Term.listAllByDep 1
+#guard (Term.listAllByDep 2).length = Term.countByDep 2
+#guard (Term.listAllByDep 3).length = Term.countByDep 3
 
 end Tapl.Ch03
