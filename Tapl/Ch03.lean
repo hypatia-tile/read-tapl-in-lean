@@ -8,45 +8,35 @@ open Std
 namespace Tapl.Ch03
 
 inductive Term : Type where
-  | true
-  | false
-  | ite (t1 t2 t3 : Term)
-  | zero
+  | true | false | zero
   | succ (t : Term)
   | pred (t : Term)
   | iszero (t : Term)
+  | ite (t1 t2 t3 : Term)
   deriving Inhabited, DecidableEq, Hashable
 
 def Term.toString : Term → String
-  | Term.zero => "0"
-  | Term.true => "t"
-  | Term.false => "f"
-  | Term.ite t1 t2 t3 => s!"if {toString t1} then {toString t2} else {toString t3}"
-  | Term.succ t => s!"s({toString t})"
-  | Term.pred t => s!"p({toString t})"
-  | Term.iszero t => s!"z({toString t})"
+  | zero => "0"
+  | true => "t"
+  | false => "f"
+  | ite t1 t2 t3 => s!"if {toString t1} then {toString t2} else {toString t3}"
+  | succ t => s!"s({toString t})"
+  | pred t => s!"p({toString t})"
+  | iszero t => s!"z({toString t})"
 
 instance : ToString Term where
   toString := Term.toString
 
 def Term.depth (t : Term) : Nat :=
   match t with
-  | true => 1
-  | false => 1
-  | zero => 1
-  | succ t => 1 + depth t
-  | pred t => 1 + depth t
-  | iszero t => 1 + depth t
+  | true | false | zero => 1
+  | succ t | pred t | iszero t => 1 + depth t
   | ite t1 t2 t3 => 1 + max (max (depth t1) (depth t2)) (depth t3)
 
 def Term.size (t : Term) : Nat :=
   match t with
-  | true => 1
-  | false => 1
-  | zero => 1
-  | succ t => 1 + size t
-  | pred t => 1 + size t
-  | iszero t => 1 + size t
+  | true | false | zero => 1
+  | succ t | pred t | iszero t => 1 + size t
   | ite t1 t2 t3 => 1 + size t1 + size t2 + size t3
 
 def Term.consts (t : Term) := match t with
@@ -69,21 +59,24 @@ theorem Term.consts_size (t : Term) : (Term.consts t).size ≤ Term.size t := by
     apply HashSet.size_ofList_le
   case succ t ih =>
     simp only [Term.consts, Term.size]
-    suffices t.consts.size ≤ t.size by
-      apply Nat.le_trans this
-      apply Nat.le_add_left
-    exact ih
+    apply Nat.le_trans ih
+    apply Nat.le_add_left
   case pred t ih =>
     simp only [Term.consts, Term.size]
+    show t.consts.size ≤ 1 + t.size
     omega
   case iszero t ih =>
     simp only [Term.consts, Term.size]
+    show t.consts.size ≤ 1 + t.size
     omega
   case ite t1 t2 t3 ih1 ih2 ih3 =>
     simp only [Term.consts, Term.size]
-    have h12 := HashSet.size_union_le_size_add_size (m₁ := t1.consts) (m₂ := t2.consts)
-    have h123 := HashSet.size_union_le_size_add_size
-      (m₁ := t1.consts ∪ t2.consts) (m₂ := t3.consts)
+    show (t1.consts ∪ t2.consts ∪ t3.consts).size ≤ 1 + t1.size + t2.size + t3.size
+    have h12 : (t1.consts ∪ t2.consts).size ≤ t1.consts.size + t2.consts.size  
+      := HashSet.size_union_le_size_add_size (m₁ := t1.consts) (m₂ := t2.consts)
+    have h123 : (t1.consts ∪ t2.consts ∪ t3.consts).size ≤ (t1.consts ∪ t2.consts).size + t3.consts.size
+      := HashSet.size_union_le_size_add_size
+        (m₁ := t1.consts ∪ t2.consts) (m₂ := t3.consts)
     omega
 
 def Term.countByDep (dep : Nat) :=
@@ -118,5 +111,9 @@ def Term.listAllByDep (dep : Nat) : List Term :=
 #eval Term.listAllByDep 1
 #guard (Term.listAllByDep 2).length = Term.countByDep 2
 #guard (Term.listAllByDep 3).length = Term.countByDep 3
+/-- info: 59439 -/
+#guard_msgs in
+#eval Term.countByDep 3
+
 
 end Tapl.Ch03
