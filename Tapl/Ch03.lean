@@ -7,6 +7,10 @@ open Std
 -/
 namespace Tapl.Ch03
 
+section
+
+variable (t s : Term)
+
 inductive Term : Type where
   | true | false | zero
   | succ (t : Term)
@@ -46,7 +50,7 @@ def Term.consts (t : Term) := match t with
   | succ t | pred t | iszero t => t.consts
   | ite t1 t2 t3 => t1.consts ∪ t2.consts ∪ t3.consts
 
-theorem Term.consts_size (t : Term) : (Term.consts t).size ≤ Term.size t := by
+theorem Term.consts_size : (Term.consts t).size ≤ Term.size t := by
   induction t
   case true =>
     simp only [consts, size]
@@ -78,6 +82,30 @@ theorem Term.consts_size (t : Term) : (Term.consts t).size ≤ Term.size t := by
       := HashSet.size_union_le_size_add_size
         (m₁ := t1.consts ∪ t2.consts) (m₂ := t3.consts)
     omega
+
+theorem Term.induction_on_depth (P : Term → Prop)
+    (h : ∀ s, (∀ r, r.depth < s.depth → P r) → P s) :
+    ∀ s, P s := by
+  intro t
+  induction heq : depth t using Nat.strongRecOn generalizing t
+  case ind n ih =>
+    apply h
+    intro r hr
+    rw [heq] at hr
+    apply ih r.depth hr
+    rfl
+
+theorem Term.induction_on_size (P : Term → Prop)
+    (h : ∀ s, (∀ r, r.size < s.size → P r) → P s) :
+    ∀ s, P s := by
+  intro t
+  induction heq : size t using Nat.strongRecOn generalizing t
+  case ind n ih =>
+    apply h
+    intro r hs
+    rw [heq] at hs
+    apply ih r.size hs
+    rfl
 
 def Term.countByDep (dep : Nat) :=
   match dep with
@@ -115,5 +143,6 @@ def Term.listAllByDep (dep : Nat) : List Term :=
 #guard_msgs in
 #eval Term.countByDep 3
 
+end
 
 end Tapl.Ch03
