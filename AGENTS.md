@@ -31,5 +31,6 @@ nix develop -c lake build
   proofs or exercise solutions unless asked.
 - Do not change `lean-toolchain` unless asked; bumping it can break the
   owner's existing code.
+- Commit directly to `main`; do not create a branch for a commit.
 - Learning notes may be in any language; everything else (READMEs, this file,
   commits, PRs) is in English.
